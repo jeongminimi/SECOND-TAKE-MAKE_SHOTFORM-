@@ -226,6 +226,7 @@ CREATE TABLE IF NOT EXISTS edits (
   zoom           REAL,                             -- NULL = the template's own framing
   crop_x         REAL,
   crop_y         REAL,
+  accent         TEXT,                             -- 제목·구분선·태그 상자의 색. NULL = 태그 글자에서 고른다
   credit_on      INTEGER NOT NULL DEFAULT 1,       -- the operator turns the bottom line on or off
   credit_text    TEXT,                             -- what that line says, typed by them
   -- The text shapes (clip-*) carry words. Every one of them is typed by the operator in the editor:

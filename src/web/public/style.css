@@ -231,6 +231,23 @@ details.advanced[open] { padding-bottom: 2px; }
    The picture is the screen. Everything that is a decision sits beside it, never below the fold. */
 .editLayout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 16px; padding: 16px; align-items: start; }
 .editMain, .editSide { display: grid; gap: 16px; align-content: start; min-width: 0; }
+/* 오른쪽 칸에 글을 넣으려고 내려도 영상은 그대로 보입니다 — 왼쪽 칸이 화면에 붙어 따라옵니다.
+   --stickTop 은 위쪽 띠의 실제 높이로, edit.js 가 재어 넣습니다. */
+.editMain { position: sticky; top: var(--stickTop, 76px); align-self: start;
+  max-height: calc(100vh - var(--stickTop, 76px) - 12px); overflow-y: auto; overscroll-behavior: contain; }
+.editMain::-webkit-scrollbar { width: 8px; }
+.editMain::-webkit-scrollbar-thumb { background: #d8d6cf; border-radius: 4px; }
+
+/* 홈 화면 앱으로 띄웠을 때 — 폰 위쪽 시계·노치와 아래 손잡이 자리를 피합니다.
+   A standalone window has no browser chrome, so the page itself has to leave room for the hardware. */
+@media (display-mode: standalone) {
+  .top { padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
+  .editLayout {
+    padding-left: calc(16px + env(safe-area-inset-left, 0px));
+    padding-right: calc(16px + env(safe-area-inset-right, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+}
 .stage video { width: 100%; max-height: 62vh; background: #000; border-radius: 10px; display: block; }
 .playAt { margin: 8px 0 0; font-size: 13px; }
 .playAt b { font-family: var(--mono); font-size: 15px; }
@@ -259,7 +276,9 @@ details.advanced[open] { padding-bottom: 2px; }
 .histList .d { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
 .histList .t { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-@media (max-width: 1000px) { .editLayout { grid-template-columns: 1fr; } .shotBox img { max-width: 210px; } }
+@media (max-width: 1000px) { .editLayout { grid-template-columns: 1fr; } .shotBox img { max-width: 210px; }
+  /* 한 줄로 쌓이면 붙일 곳이 없습니다 — 영상이 글자 칸을 가리지 않게 따라오기를 끕니다. */
+  .editMain { position: static; max-height: none; overflow: visible; } }
 .tfld { display: block; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
 .tfld input { margin-top: 3px; }
 
@@ -291,6 +310,16 @@ details.advanced[open] { padding-bottom: 2px; }
 .blk input[type=text]:disabled { background: #f2f2f5; color: var(--muted); }
 .blk .lines { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--muted); }
 .blk.over .lines { color: #8f2016; font-weight: 700; }
+/* 영상에 구울 수 없는 글자를 쓴 칸. 막지는 않고, 어떻게 나오는지만 적는다. */
+.blk .emj { color: #8f2016; }
+
+/* 색 고르기 — 칠해진 동그라미가 곧 영상에 들어갈 색이다. */
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.sw { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; font: inherit; font-size: 12px;
+  background: #fff; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.sw i { width: 14px; height: 14px; border-radius: 50%; background: var(--sw); border: 1px solid rgba(0,0,0,.18); }
+.sw:hover { border-color: var(--ink); }
+.sw.on { border-color: var(--ink); border-width: 2px; padding: 5px 9px; font-weight: 700; }
 .blk.over input[type=text] { border-color: #e1796d; background: #fffafa; }
 
 .transport { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; }

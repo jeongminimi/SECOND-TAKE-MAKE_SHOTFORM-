@@ -18,12 +18,13 @@ const { SEED } = require('../cli');
 const { analyzeAssets, approveSuggestion, rejectSuggestion, suggestionsForCandidate } = require('../analysis/structure');
 const { exportReel } = require('../export/exportReel');
 const { loadTemplate, listTemplates } = require('../render/templateEngine');
-const { renderReel, ZOOM_MIN, ZOOM_MAX } = require('../render/renderReel');
+const { renderReel, ACCENTS, ZOOM_MIN, ZOOM_MAX } = require('../render/renderReel');
+const T = require('../util/terms');
 const { buildCopy } = require('../copy/templates');
 const { lookupYoutube, findVideoFile, suggestFromFilename } = require('../ingest/youtubeUrl');
 const { sourceForFile, WHERE_KO } = require('../ingest/videoSource');
 const { searchYoutube, videoDetails, hasApiKey } = require('../ingest/youtubeSearch');
-const { isInside, SHAPES, shapeEdit, saveEdit, listEdits, previewEdit, renderEdit, exportEdit, markPosted } = require('../edit/editVideo');
+const { isInside, SHAPES, ACCENT_KEYS, shapeEdit, saveEdit, listEdits, previewEdit, renderEdit, exportEdit, markPosted } = require('../edit/editVideo');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -422,7 +423,13 @@ function createApp(cfg, db, impl = express) {
         const t = loadTemplate(id);
         return { id: t.id, name: t.name, description: t.description, video: t.video ?? {}, elements: t.elements ?? [] };
       });
-      res.json({ ok: true, shapes, width: cfg.render.width, height: cfg.render.height, brand: cfg.account?.displayName ?? '' });
+      // The colours come from the renderer's own palette (0xRRGGBB there, #RRGGBB on screen), so the
+      // swatch the operator presses is the colour that ends up in the file.
+      const seen = new Set();
+      const accents = ACCENT_KEYS
+        .map((key) => ({ key, color: `#${String(ACCENTS[key]).replace(/^0x/, '')}`, ko: T.ko('accent', key) }))
+        .filter((a) => !seen.has(a.color) && seen.add(a.color));
+      res.json({ ok: true, shapes, accents, width: cfg.render.width, height: cfg.render.height, brand: cfg.account?.displayName ?? '' });
     } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
   });
 

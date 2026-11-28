@@ -19,6 +19,9 @@ const E = {
   files: [], file: null,
   start: null, end: null,
   shape: 'edit-fill', zoom: 1, cropX: 0.5, cropY: 0.5,
+  accent: null,        // 고른 색. null 이면 왼쪽 위 상자에 쓴 말이 정한다
+  accents: [],         // 고를 수 있는 색 (서버의 팔레트 그대로)
+  palette: null,       // {열쇠: '#RRGGBB'} — 화면이 그리는 색이 파일에 들어가는 색과 같도록
   creditOn: true,
   text: {},            // tag_text / title_text / performer_text / ko_text / why_text / footer_text / credit_text
   shapes: [],          // template JSON from the server
@@ -41,6 +44,7 @@ const BINDS = { tag: 'tag_text', headline: 'title_text', performerLine: 'perform
 function bindings() {
   return {
     brand: E.brand ?? '',
+    accent: E.accent,
     tag: (E.text.tag_text ?? '').toUpperCase(),
     headline: E.text.title_text ?? '',
     performerLine: E.text.performer_text ?? '',
@@ -53,12 +57,31 @@ function bindings() {
 
 // ── 9:16 화면 ────────────────────────────────────────────────────────────────────────────────────
 
-/** Keeps the 1080-wide frame scaled to whatever room the column has. */
+/**
+ * 위쪽 띠 아래에서 영상 칸이 시작하도록, 띠의 실제 높이를 재어 CSS 에 넣습니다.
+ * The top bar is sticky and its height changes when it wraps, so the column that follows the scroll
+ * cannot be positioned with a number typed into the stylesheet.
+ */
+function stickyTop() {
+  const bar = document.querySelector('.top');
+  const top = Math.round(bar ? bar.getBoundingClientRect().height : 66) + 10;
+  document.documentElement.style.setProperty('--stickTop', `${top}px`);
+  return top;
+}
+
+/**
+ * Keeps the 1080-wide frame scaled to whatever room the column has — height included. The column
+ * stays beside the panel while the panel is scrolled, so whatever does not fit the window would be
+ * out of reach: the picture gives up the room the picker, the buttons and the hint need.
+ */
 function fitFrame() {
   const wrap = el('frameWrap');
   const outer = el('frameOuter');
   if (!wrap || !outer) return;
-  const avail = Math.min(wrap.clientWidth, (window.innerHeight - 330) * (1080 / 1920));
+  const h = (n) => (n && !n.hidden ? n.getBoundingClientRect().height + 16 : 0);
+  const around = stickyTop() + h(el('picker')) + h(el('transport')) + h(el('frameHint')) + 20;
+  const room = Math.max(260, window.innerHeight - around);
+  const avail = Math.min(wrap.clientWidth, room * (1080 / 1920));
   const s = Math.max(0.12, Math.min(0.62, avail / 1080));
   outer.style.width = `${Math.round(1080 * s)}px`;
   outer.style.height = `${Math.round(1920 * s)}px`;
@@ -76,6 +99,7 @@ function drawFrame() {
     natural: E.natural,
     ghosts: E.ghosts,
     guides: E.guides,
+    palette: E.palette,
   });
   fitFrame();
 }
@@ -145,16 +169,53 @@ function blocksHtml() {
     ${blocks.map((b) => {
       const n = lineCount(b);
       const over = Boolean(b.wrap) && n > 3;
+      const note = emojiNote(E.text[b.field]);
       return `<div class="blk${over ? ' over' : ''}">
         <label for="blk-${b.field}">${esc(b.label)}
           ${b.bind === 'credit' ? `<input type="checkbox" id="creditOn"${E.creditOn ? ' checked' : ''} title="영상에 넣기">` : ''}
           <span class="lines">${b.wrap && n ? `${n}줄${over ? ' — 너무 깁니다' : ''}` : ''}</span></label>
         <input type="text" id="blk-${b.field}" data-blockfor="${b.bind}" data-field="${b.field}"
           value="${esc(E.text[b.field] ?? '')}" placeholder="${esc(b.ph)}"${b.bind === 'credit' && !E.creditOn ? ' disabled' : ''}>
+        <span class="fhelp emj"${note ? '' : ' hidden'}>${esc(note ?? '')}</span>
       </div>`;
     }).join('')}
     <p class="small muted">칸을 누르면 화면에서 그 글자가 어디에 들어가는지 표시됩니다. 화면의 글자를 눌러도 해당 칸으로 옵니다.</p>
   </section>`;
+}
+
+/** Does this shape draw anything in the accent colour? The wordless shapes do not. */
+function hasAccent(shapeId) {
+  const tpl = tplOf(shapeId);
+  return Boolean(tpl?.elements?.some((e) => e.color === 'accent' || e.type === 'pill' || e.type === 'label'));
+}
+
+/**
+ * The colour of the account name, the line under it and the little box.
+ *
+ * It follows the word in that box on its own — COVER is teal, LIVE BAND orange — and a word that
+ * matches neither ("X-MAS 2026 D-27") used to come out near-white, which looked like a mistake.
+ * Pressing a swatch fixes the colour; pressing the one that is on hands it back to the word.
+ */
+function accentHtml() {
+  if (!hasAccent(E.shape) || !E.accents.length) return '';
+  return `<section class="card panel">
+    <h3>색 <span class="opt">(제목 · 구분선 · 상자)</span></h3>
+    <div class="swatches">
+      ${E.accents.map((a) => `<button type="button" class="sw${E.accent === a.key ? ' on' : ''}" data-accent="${esc(a.key)}"
+        style="--sw:${esc(a.color)}" title="${esc(a.ko)}"><i></i>${esc(a.ko)}</button>`).join('')}
+    </div>
+    <span class="fhelp" id="accentHint">${accentHintHtml()}</span>
+  </section>`;
+}
+
+/** Its own function because the word in the box can change it while the panel stays put. */
+function accentHintHtml() {
+  if (E.accent) {
+    const ko = E.accents.find((a) => a.key === E.accent)?.ko ?? '';
+    return `${esc(ko)}으로 고정했습니다. 같은 색을 다시 누르면 상자에 쓴 말이 정합니다.`;
+  }
+  const auto = E.accents.find((a) => a.color === Compose.accentFor(E.text.tag_text ?? '', null, E.palette));
+  return `지금은 상자에 쓴 말이 정하고 있습니다 — <b>${esc(auto?.ko ?? '흰색')}</b>. 누르면 그 색으로 고정됩니다.`;
 }
 
 function panelHtml() {
@@ -168,6 +229,8 @@ function panelHtml() {
     </div>
     <p class="small muted" id="shapeNote">${esc(tplOf(E.shape)?.description ?? '')}</p>
   </section>
+
+  ${accentHtml()}
 
   <section class="card panel">
     <h3>영상 위치</h3>
@@ -225,9 +288,13 @@ function panelHtml() {
 /** Only the line counts change while typing; redrawing the panel would throw the caret away. */
 function updateLines() {
   for (const b of blocksOf(E.shape)) {
-    if (!b.wrap) continue;
     const box = document.querySelector(`[data-blockfor="${b.bind}"]`)?.closest('.blk');
     if (!box) continue;
+    // 영상에 구울 수 없는 글자는 쓰는 중에 알려 줍니다 — 만들고 나서 네모를 보는 것보다 낫습니다.
+    const emj = box.querySelector('.emj');
+    const note = emojiNote(E.text[b.field]);
+    if (emj) { emj.textContent = note ?? ''; emj.hidden = !note; }
+    if (!b.wrap) continue;
     const n = lineCount(b);
     const over = n > 3;
     box.classList.toggle('over', over);
@@ -263,6 +330,7 @@ function render() {
     drawFrame();
   }
   updateLen();
+  stickyTop();  // 영상을 고르기 전에도 왼쪽 칸은 띠 아래에서 시작합니다
 }
 
 // ── 구간 ─────────────────────────────────────────────────────────────────────────────────────────
@@ -305,7 +373,7 @@ const body = () => ({
   id: E.edit?.id ?? null,
   file_ref: E.file?.file_ref ?? '', file_name: E.file?.name ?? '',
   start_sec: E.start, end_sec: E.end,
-  shape: E.shape, zoom: E.zoom, crop_x: E.cropX, crop_y: E.cropY,
+  shape: E.shape, accent: E.accent, zoom: E.zoom, crop_x: E.cropX, crop_y: E.cropY,
   credit_on: E.creditOn ? 1 : 0,
   ...E.text,
   hashtags: E.hashtags ?? '',
@@ -426,6 +494,7 @@ function openEdit(row) {
   E.file = E.files.find((f) => f.file_ref === row.file_ref) ?? { file_ref: row.file_ref, name: row.file_name, bytes: 0 };
   E.start = row.start_sec; E.end = row.end_sec;
   E.shape = row.shape; E.zoom = row.zoom ?? 1; E.cropX = row.crop_x ?? 0.5; E.cropY = row.crop_y ?? 0.5;
+  E.accent = row.accent ?? null;
   E.creditOn = Boolean(row.credit_on);
   E.text = Object.fromEntries(Object.values(BINDS).map((k) => [k, row[k] ?? '']));
   E.hashtags = row.hashtags ?? '';
@@ -440,6 +509,16 @@ function openEdit(row) {
 
 document.addEventListener('click', async (e) => {
   const t = e.target;
+  const sw = t.closest('[data-accent]');
+  if (sw) {
+    // The same colour again means "go back to following the word in the box".
+    E.accent = E.accent === sw.dataset.accent ? null : sw.dataset.accent;
+    for (const n of document.querySelectorAll('.sw')) n.classList.toggle('on', n.dataset.accent === E.accent);
+    const hint = el('accentHint');
+    if (hint) hint.innerHTML = accentHintHtml();
+    drawFrame();
+    return;
+  }
   if (t.closest('#reload')) { await loadFiles(); return; }
   if (t.closest('#uploadBtn')) { el('file').click(); return; }
   if (t.closest('#playPause')) { if (E.videoEl.paused) E.videoEl.play(); else E.videoEl.pause(); return; }
@@ -532,6 +611,9 @@ function onPanelInput(e) {
     E.text[e.target.dataset.field] = e.target.value;
     drawFrame();
     updateLines();
+    // The word in the little box is what picks the colour while none is fixed, so the line that says
+    // which colour that is has to follow along.
+    if (e.target.dataset.field === 'tag_text' && el('accentHint')) el('accentHint').innerHTML = accentHintHtml();
     return;
   }
   const id = e.target.id;
@@ -598,6 +680,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const r = await api('/api/edit/shapes');
     E.shapes = r.shapes;
     E.brand = r.brand;
+    E.accents = r.accents ?? [];
+    E.palette = Object.fromEntries(E.accents.map((a) => [a.key, a.color]));
   } catch (e) { notice(`모양을 읽지 못했습니다: ${e.message}`, true); }
   await loadFiles();
 });

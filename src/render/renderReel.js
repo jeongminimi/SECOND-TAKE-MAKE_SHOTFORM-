@@ -7,7 +7,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { resolveFont, run, probe, filterScriptFlag, ffmpegBin } = require('./ffmpeg');
+const { resolveFont, resolveEmojiFont, run, probe, filterScriptFlag, ffmpegBin } = require('./ffmpeg');
 const { toStoredPath, fromStoredPath } = require('../config');
 const { loadTemplate, drawTemplate, FilterBuilder, wrap, textWidth, BG } = require('./templateEngine');
 
@@ -107,7 +107,7 @@ async function renderReel({ cfg, reel, copy, clipAsset, operatingDate, templateI
   const relDir = toStoredPath(cfg, workDir);
   fs.mkdirSync(workDir, { recursive: true });
   const font = resolveFont(cfg);
-  const fb = new FilterBuilder(workDir, font);
+  const fb = new FilterBuilder(workDir, font, resolveEmojiFont(cfg));
   const g = copy.graphic;
   const accent = ACCENTS[g.versionKey] ?? ACCENTS.live;
   const args = ['-hide_banner', '-loglevel', 'error', '-y'];
@@ -170,4 +170,4 @@ async function renderReel({ cfg, reel, copy, clipAsset, operatingDate, templateI
   return { outputPath: `${relDir}/reel.mp4`, posterPath: `${relDir}/poster.png`, probe: p, templateId: tplId, layout };
 }
 
-module.exports = { renderReel, clipCues, videoBox, clipFilter, defaultTemplate, wrap, textWidth, ZOOM_MIN, ZOOM_MAX };
+module.exports = { renderReel, clipCues, videoBox, clipFilter, defaultTemplate, wrap, textWidth, ACCENTS, ZOOM_MIN, ZOOM_MAX };

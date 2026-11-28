@@ -177,14 +177,23 @@ function composeHtml(tpl, data, { accent, ghosts = true }) {
   return out.join('');
 }
 
-/** The accent the renderer would use, from what the operator typed in the little box. */
-function accentFor(tagText) {
+/**
+ * The colour the renderer would use for the account name, the line under it and the tag box.
+ *
+ * `chosen` is the colour the operator pressed, which wins. With none, the word in the little box
+ * decides, exactly as accentFromTag() does on the server — and a word that matches nothing falls
+ * through to near-white, which is why the picker exists. `palette` is the server's own table
+ * (/api/edit/shapes), so the swatch and the file agree; ACCENTS here is only the fallback.
+ */
+function accentFor(tagText, chosen = null, palette = null) {
+  const table = palette ?? ACCENTS;
+  if (chosen && table[chosen]) return table[chosen];
   const t = String(tagText ?? '').toLowerCase();
-  if (t.includes('cover')) return ACCENTS.cover;
+  if (t.includes('cover')) return table.cover ?? ACCENTS.cover;
   for (const key of ['band', 'acoustic', 'piano', 'unplugged', 'orchestra', 'jazz']) {
-    if (t.includes(key)) return ACCENTS[key];
+    if (t.includes(key)) return table[key] ?? ACCENTS[key];
   }
-  return ACCENTS.live;
+  return table.live ?? ACCENTS.live;
 }
 
 /**
@@ -207,8 +216,8 @@ function guidesHtml() {
   return band(Math.round(W * 5 / 4), '피드에서 보이는 범위 (4:5)', 'g45') + band(W, '격자 썸네일 (1:1)', 'g11');
 }
 
-function composeFrame(host, { tpl, data, framing, videoEl, natural, ghosts = true, guides = false }) {
-  const accent = accentFor(data.tag);
+function composeFrame(host, { tpl, data, framing, videoEl, natural, ghosts = true, guides = false, palette = null }) {
+  const accent = accentFor(data.tag, data.accent, palette);
   const lay = videoLayout(tpl, framing, natural);
   host.innerHTML = `<div class="cs-vbox" style="left:${lay.box.x}px;top:${lay.box.y}px;width:${lay.box.w}px;height:${lay.box.h}px"></div>${composeHtml(tpl, data, { accent, ghosts })}${guides ? guidesHtml() : ''}`;
   const vbox = host.querySelector('.cs-vbox');

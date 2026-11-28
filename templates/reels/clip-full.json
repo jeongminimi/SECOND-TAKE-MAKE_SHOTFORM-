@@ -11,8 +11,9 @@
 
     { "type": "text", "bind": "brand", "size": 34, "color": "accent", "y": 120, "shadow": true },
     { "type": "text", "value": "LIVE VERSIONS & COVERS", "size": 24, "color": "#C8C8D2", "x": "right", "y": 128, "shadow": true },
-    { "type": "pill", "bind": "tag", "size": 38, "y": 196 },
-    { "type": "text", "bind": "headline", "size": 68, "wrap": 24, "y": 300, "shadow": true, "fadeIn": 0.2 },
+    { "type": "box", "y": 186, "w": 900, "h": 3, "color": "accent" },
+    { "type": "pill", "bind": "tag", "size": 38, "y": 230 },
+    { "type": "text", "bind": "headline", "size": 68, "wrap": 24, "y": 356, "shadow": true, "fadeIn": 0.2 },
 
     { "type": "clipCues", "bind": "clipCues", "size": 36, "y": 1240, "holdSec": 2.8 },
 

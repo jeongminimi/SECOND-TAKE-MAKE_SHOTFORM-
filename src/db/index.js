@@ -46,6 +46,8 @@ const COLUMN_MIGRATIONS = [
   // 반자동 올리기: 붙여 넣을 글과, 올렸다는 표시.
   ['edits', 'caption', 'TEXT'],
   ['edits', 'posted_at', 'TEXT'],
+  // 색은 태그 글자가 정했는데, 태그가 어느 쪽에도 안 맞으면 흰색이 됐다. 직접 고를 수 있게 한 뒤의 칸.
+  ['edits', 'accent', 'TEXT'],
 ];
 function migrate(db) {
   for (const [table, col, ddl] of COLUMN_MIGRATIONS) {

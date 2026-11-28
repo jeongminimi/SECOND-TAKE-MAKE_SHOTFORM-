@@ -10,6 +10,30 @@ const FONT_CANDIDATES = {
     '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'],
 };
 
+/**
+ * A font that has emoji pictures in it.
+ *
+ * drawtext draws a line with one font and never falls back letter by letter, and no font on these
+ * systems holds both Korean and emoji: Malgun Gothic has no 🎄 (it comes out as □), Segoe UI Emoji
+ * has no 한글. So a line that has emoji and no Korean in it is drawn with this font instead, and a
+ * line that mixes the two is left to the main font — the screen warns about that one.
+ * The pictures come out in one colour; drawtext does not draw the colour layers of a colour font.
+ */
+const EMOJI_FONT_CANDIDATES = {
+  win32: ['C:/Windows/Fonts/seguiemj.ttf', 'C:/Windows/Fonts/seguisym.ttf'],
+  darwin: ['/System/Library/Fonts/Apple Color Emoji.ttc', '/System/Library/Fonts/Apple Symbols.ttf'],
+  linux: ['/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf', '/usr/share/fonts/noto/NotoColorEmoji.ttf',
+    '/usr/share/fonts/truetype/noto/NotoEmoji-Regular.ttf', '/usr/share/fonts/noto/NotoEmoji-Regular.ttf'],
+};
+
+/** The emoji font, or null when the machine has none — emoji then draw as □, nothing else breaks. */
+function resolveEmojiFont(cfg) {
+  const set = cfg.render.emojiFontFile;
+  if (set) return fs.existsSync(set) ? set : null;
+  const list = EMOJI_FONT_CANDIDATES[process.platform] ?? EMOJI_FONT_CANDIDATES.linux;
+  return list.find((p) => fs.existsSync(p)) ?? null;
+}
+
 function resolveFont(cfg) {
   if (cfg.render.fontFile) {
     if (!fs.existsSync(cfg.render.fontFile)) throw new Error(`render.fontFile not found: ${cfg.render.fontFile}`);
@@ -82,4 +106,4 @@ function probe(cfg, file) {
   };
 }
 
-module.exports = { resolveFont, fv, run, probe, checkFfmpeg, filterScriptFlag, ffmpegBin, ffprobeBin };
+module.exports = { resolveFont, resolveEmojiFont, fv, run, probe, checkFfmpeg, filterScriptFlag, ffmpegBin, ffprobeBin };

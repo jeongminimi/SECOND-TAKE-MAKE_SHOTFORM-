@@ -8,7 +8,8 @@
   "elements": [
     { "type": "text", "bind": "brand", "size": 34, "color": "accent", "y": 120 },
     { "type": "text", "value": "LIVE VERSIONS & COVERS", "size": 24, "color": "#8A8A96", "x": "right", "y": 128 },
-    { "type": "pill", "bind": "tag", "size": 36, "y": 196 },
+    { "type": "box", "y": 186, "w": 900, "h": 3, "color": "accent" },
+    { "type": "pill", "bind": "tag", "size": 36, "y": 230 },
 
     { "type": "scrim", "y": 1360, "h": 200, "color": "black", "opacity": 0.5, "from": "bottom" },
     { "type": "clipCues", "bind": "clipCues", "size": 36, "y": 1240, "holdSec": 2.8 },

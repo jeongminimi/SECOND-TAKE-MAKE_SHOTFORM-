@@ -2,9 +2,19 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SECOND TAKE — 영상 편집기</title>
 <link rel="stylesheet" href="/style.css">
+
+<!-- 폰 홈 화면에 앱으로 두기. 주소창 없이 전체화면으로 열립니다 — 돌아가는 곳은 여전히 집 PC 입니다. -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#101014">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SECOND TAKE">
 </head>
 <body>
 <header class="top">
@@ -56,5 +66,12 @@
 <script src="/common.js"></script>
 <script src="/compose.js"></script>
 <script src="/edit.js"></script>
+<script>
+  // 설치는 보안 연결(https, 또는 이 PC 에서 직접 여는 localhost)에서만 허용됩니다. Tailscale 의
+  // https 주소로 들어오면 등록되고, 집 안에서 http 로 열면 조용히 넘어갑니다 — 그래도 화면은 똑같이 돕니다.
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  }
+</script>
 </body>
 </html>

@@ -41,6 +41,22 @@ function isInside(root, target) {
 }
 
 const SHAPES = ['edit-fill', 'edit-fit', 'clip-standard', 'clip-large', 'clip-full'];
+/**
+ * The colour of the account name, the line under it and the little tag box.
+ *
+ * It used to be read from the tag word alone — COVER came out teal, LIVE BAND orange, and anything
+ * else ("X-MAS 2026 D-27") fell through to the near-white default, which looked like no colour at
+ * all. The word still chooses it, but the operator can override that choice and it is kept here.
+ * These are the keys of the renderer's own palette (src/render/renderReel.js), not colours: the
+ * two sides must not drift apart.
+ */
+const ACCENT_KEYS = ['live', 'cover', 'band', 'acoustic', 'piano', 'unplugged', 'orchestra', 'jazz'];
+/** What the tag word alone says the colour should be — the default when nothing was chosen. */
+function accentFromTag(tagText) {
+  const t = String(tagText ?? '');
+  if (/cover/i.test(t)) return 'cover';
+  return ACCENT_KEYS.find((k) => k !== 'live' && k !== 'cover' && new RegExp(k, 'i').test(t)) ?? 'live';
+}
 /** The shapes that carry words, i.e. the ones whose text fields are worth showing. */
 const TEXT_SHAPES = ['clip-standard', 'clip-large', 'clip-full'];
 const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -90,6 +106,8 @@ function shapeEdit(cfg, d = {}) {
   if (hardEnd - start < 1) throw new Error('구간이 1초보다 짧습니다.');
 
   const shape = SHAPES.includes(d.shape) ? d.shape : 'edit-fill';
+  // Null means "whatever the tag word says", which is what an edit made before the picker existed has.
+  const accent = ACCENT_KEYS.includes(d.accent) ? d.accent : null;
   const creditOn = d.credit_on === undefined ? 1 : (d.credit_on ? 1 : 0);
   const creditText = String(d.credit_text ?? '').trim();
   // The line is what the video itself says about where the performance came from. Turning it on with
@@ -103,6 +121,7 @@ function shapeEdit(cfg, d = {}) {
     start_sec: Math.round(start * 1000) / 1000,
     end_sec: Math.round(hardEnd * 1000) / 1000,
     shape,
+    accent,
     zoom: clamp(num(d.zoom), ZOOM_MIN, ZOOM_MAX),
     crop_x: clamp(num(d.crop_x), 0, 1),
     crop_y: clamp(num(d.crop_y), 0, 1),
@@ -123,7 +142,7 @@ function shapeEdit(cfg, d = {}) {
 }
 
 const TEXT_COLS = ['tag_text', 'title_text', 'performer_text', 'ko_text', 'why_text', 'footer_text'];
-const COLS = ['file_ref', 'file_name', 'start_sec', 'end_sec', 'shape', 'zoom', 'crop_x', 'crop_y',
+const COLS = ['file_ref', 'file_name', 'start_sec', 'end_sec', 'shape', 'accent', 'zoom', 'crop_x', 'crop_y',
   'credit_on', 'credit_text', ...TEXT_COLS, 'hashtags', 'caption'];
 
 /** Saves the cut (new, or the same row again when an id is given) without rendering anything. */
@@ -179,10 +198,10 @@ function renderInput(edit, brandName = '') {
       graphic: {
         // The account's own name is the one thing the program supplies; everything else was typed.
         brand: brandName,
-        // The accent colour follows the little box the operator typed, the same way the pipeline's
-        // follows the candidate's version. compose.js picks it from the same word.
-        versionKey: /cover/i.test(edit.tag_text ?? '') ? 'cover'
-          : (['band', 'acoustic', 'piano', 'unplugged', 'orchestra', 'jazz'].find((k) => new RegExp(k, 'i').test(edit.tag_text ?? '')) ?? 'live'),
+        // The colour the operator picked, or — when they picked none — the one the tag word implies,
+        // the same way the pipeline's follows the candidate's version. compose.js uses the same rule
+        // so the screen and the file agree.
+        versionKey: edit.accent || accentFromTag(edit.tag_text),
         tag: (edit.tag_text ?? '').toUpperCase(),
         headline: edit.title_text ?? '',
         performerLine: edit.performer_text ?? '',
@@ -285,6 +304,7 @@ function exportEdit(db, cfg, { id, dir = null } = {}) {
 }
 
 module.exports = {
-  isInside, SHAPES, TEXT_SHAPES, TEXT_COLS, toSeconds, markPosted, fmt, shapeEdit, saveEdit, getEdit, listEdits,
+  isInside, SHAPES, TEXT_SHAPES, TEXT_COLS, ACCENT_KEYS, accentFromTag,
+  toSeconds, markPosted, fmt, shapeEdit, saveEdit, getEdit, listEdits,
   previewEdit, renderEdit, exportEdit,
 };

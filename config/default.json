@@ -61,6 +61,8 @@
     "_defaultClipNote": "When the operator types only a start time, the end is filled in as start + this, capped at maxClipDurationSec. They can change it.",
     "fontFile": null,
     "_fontNote": "null = auto-detect (Windows: Malgun Gothic Bold, Linux: Noto Sans CJK Bold, macOS: Apple SD Gothic Neo). Set an absolute path to override.",
+    "emojiFontFile": null,
+    "_emojiFontNote": "이모지 글꼴. null = auto-detect (Windows: Segoe UI Emoji, Linux: Noto Emoji). 한글과 이모지를 둘 다 가진 글꼴은 없어서, 한글이 없는 줄에만 쓴다.",
     "templates": {
       "original_graphic": [
         "graphic-sequence",

@@ -50,3 +50,22 @@ function notice(msg, err = false) {
   n.className = 'notice' + (err ? ' err' : '');
   n.textContent = msg;
 }
+
+/**
+ * 이모지와, 영상에 글자를 굽는 글꼴이 담당하는 문자들.
+ *
+ * 영상에 글자를 구울 때 FFmpeg 는 글꼴을 하나만 씁니다. 맑은 고딕에는 🎄 같은 그림이 없고(네모로
+ * 나옵니다), 이모지 글꼴에는 한글이 없습니다. 그래서 서버는 「이모지가 있고 한글은 없는 줄」만
+ * 이모지 글꼴로 그립니다 — templateEngine.js 의 fontFor() 와 같은 규칙입니다.
+ */
+const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{1F1E6}-\u{1F1FF}]/u;
+const CJK_RE = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u3040-\u30FF\u4E00-\u9FFF\u3000-\u303F]/;
+const hasEmoji = (s) => EMOJI_RE.test(String(s ?? ''));
+const hasCJK = (s) => CJK_RE.test(String(s ?? ''));
+
+/** 이 칸의 글이 영상에서 어떻게 나오는지. 문제가 없으면 null — 아무 말도 하지 않습니다. */
+function emojiNote(text) {
+  if (!hasEmoji(text)) return null;
+  if (hasCJK(text)) return '한글과 같이 쓴 이모지는 영상에서 네모(□)로 나옵니다. 이모지는 올릴 글에 넣으세요.';
+  return '이모지는 영상에서 한 가지 색(흰 그림)으로 나옵니다.';
+}

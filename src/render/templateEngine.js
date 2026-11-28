@@ -90,12 +90,23 @@ function timing(el, duration, noFade = false) {
   return { enable: null, alpha: null };
 }
 
+// Emoji, and the scripts the main font is chosen for. A line is drawn with the emoji font only when
+// it has emoji and none of these — see fontFor().
+const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{1F1E6}-\u{1F1FF}]/u;
+const CJK_RE = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u3040-\u30FF\u4E00-\u9FFF\u3000-\u303F]/;
+const hasEmoji = (s) => EMOJI_RE.test(String(s ?? ''));
+const hasCJK = (s) => CJK_RE.test(String(s ?? ''));
+
 class FilterBuilder {
-  constructor(workDir, font) { this.workDir = workDir; this.font = font; this.n = 0; this.parts = []; }
+  constructor(workDir, font, emojiFont = null) {
+    this.workDir = workDir; this.font = font; this.emojiFont = emojiFont; this.n = 0; this.parts = [];
+  }
+  /** One drawtext call draws with one font, so the choice is made per line, where the text is. */
+  fontFor(str) { return this.emojiFont && hasEmoji(str) && !hasCJK(str) ? this.emojiFont : this.font; }
   text(str, { size, color: col = 'white', x, y, alpha = null, enable = null, box = null, shadow = null }) {
     const name = `t${this.n++}.txt`;
     fs.writeFileSync(path.join(this.workDir, name), String(str), 'utf8');
-    let f = `drawtext=fontfile=${fv(this.font)}:textfile=${name}:expansion=none:fontsize=${size}:fontcolor=${col}:x=${x}:y=${y}`;
+    let f = `drawtext=fontfile=${fv(this.fontFor(str))}:textfile=${name}:expansion=none:fontsize=${size}:fontcolor=${col}:x=${x}:y=${y}`;
     if (box) f += `:box=1:boxcolor=${box.color}:boxborderw=${box.border ?? 14}`;
     // Over a video frame, white text on a bright shot disappears without one.
     if (shadow) f += `:shadowcolor=${shadow.color}:shadowx=${shadow.x}:shadowy=${shadow.y}`;
@@ -216,4 +227,5 @@ function drawTemplate(fb, tpl, data, { accent, duration, margin = 90, noFade = f
   return { drawn, cursor };
 }
 
-module.exports = { loadTemplate, listTemplates, pickTemplate, drawTemplate, FilterBuilder, wrap, textWidth, timing, shadowOf, BG, TEMPLATE_DIR };
+module.exports = { loadTemplate, listTemplates, pickTemplate, drawTemplate, FilterBuilder, wrap, textWidth,
+  timing, shadowOf, hasEmoji, hasCJK, BG, TEMPLATE_DIR };

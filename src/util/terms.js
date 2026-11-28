@@ -37,6 +37,11 @@
       'clip-standard': '원본 비율 (여백 있음)', 'clip-large': '크게 (좌우 약간 잘림)',
       'clip-full': '꽉 채우기 (글씨가 영상 위에)', 'clip-minimal': '꽉 채우기 · 글씨 최소',
     },
+    // edits.accent — 제목·구분선·태그 상자의 색. 값은 renderReel.js 의 팔레트 열쇠다.
+    accent: {
+      live: '흰색', cover: '청록', band: '주황', acoustic: '노랑',
+      piano: '노랑', unplugged: '노랑', orchestra: '보라', jazz: '파랑',
+    },
     // usage_permissions.rights_category
     category: { footage: '영상 권리', music: '음악 권리', performance: '실연 권리' },
     // usage_permissions.status
