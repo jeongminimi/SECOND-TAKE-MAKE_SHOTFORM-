@@ -24,9 +24,16 @@ const { buildCopy } = require('../copy/templates');
 const { lookupYoutube, findVideoFile, suggestFromFilename } = require('../ingest/youtubeUrl');
 const { sourceForFile, WHERE_KO } = require('../ingest/videoSource');
 const { searchYoutube, videoDetails, hasApiKey } = require('../ingest/youtubeSearch');
+const { draftCaption, buildCaptionContext, hasApiKey: hasGeminiKey } = require('../ingest/geminiCaption');
 const { isInside, SHAPES, ACCENT_KEYS, shapeEdit, saveEdit, listEdits, previewEdit, renderEdit, exportEdit, markPosted } = require('../edit/editVideo');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// 「세는 날」을 D-day 로, 오늘을 요일로. 날짜는 YYYY-MM-DD 라, 시간대 없이 날짜만 셈한다.
+const WEEKDAY_KO = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+const ymdToUTC = (s) => { const [y, m, d] = String(s).split('-').map(Number); return Date.UTC(y, m - 1, d); };
+const weekdayKoOf = (ymd) => (/^\d{4}-\d{2}-\d{2}$/.test(ymd) ? WEEKDAY_KO[new Date(ymdToUTC(ymd)).getUTCDay()] : null);
+const daysBetween = (fromYmd, toYmd) => Math.round((ymdToUTC(toYmd) - ymdToUTC(fromYmd)) / 86400000);
 
 /**
  * @param impl the server implementation to build on. Defaults to Express when installed and to
@@ -429,8 +436,45 @@ function createApp(cfg, db, impl = express) {
       const accents = ACCENT_KEYS
         .map((key) => ({ key, color: `#${String(ACCENTS[key]).replace(/^0x/, '')}`, ko: T.ko('accent', key) }))
         .filter((a) => !seen.has(a.color) && seen.add(a.color));
-      res.json({ ok: true, shapes, accents, width: cfg.render.width, height: cfg.render.height, brand: cfg.account?.displayName ?? '' });
+      // captionAi 는 「문구 받기」 버튼을 켤지 끌지를 화면에 알려 준다 — 키가 없으면 꺼 둔다.
+      res.json({ ok: true, shapes, accents, width: cfg.render.width, height: cfg.render.height, brand: cfg.account?.displayName ?? '', captionAi: hasGeminiKey(cfg) });
     } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+  });
+
+  /**
+   * 게시글 문구 네 안을 제미나이에서 받아 온다. 화면이 들고 있는 것(쳐 둔 글·구간·오늘)과 운영자가
+   * 그 자리에서 쓴 느낌·엮을 것·세는 날만 보낸다. DB 에는 아무것도 쓰지 않는다.
+   *
+   * 실패도 200 으로 돌려주고 ok:false 로 구분한다 — 500 을 던지면 화면이 "등록 실패"로 오해한다.
+   */
+  app.post('/api/caption/draft', async (req, res) => {
+    try {
+      const b = req.body ?? {};
+      const today = todayIn(cfg.timezone);
+      let countdown = null;
+      const cd = String(b.countdown_date ?? '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(cd)) {
+        const days = daysBetween(today, cd);
+        if (days >= 0) countdown = { days, date: cd };
+      }
+      const ctx = buildCaptionContext({
+        title: b.title, performer: b.performer, why: b.why, source: b.source,
+        segment_sec: b.segment_sec,
+        today, weekday_ko: weekdayKoOf(today),
+        countdown, mood: b.mood, angle: b.angle,
+      });
+      const r = await draftCaption(ctx, { cfg });
+      if (r.ok) return res.json({ ok: true, options: r.options });
+      const message = {
+        no_key: '제미나이 키가 없습니다. config/local.json 에 넣으면 이 버튼이 켜집니다.',
+        quota: '오늘 한도를 다 썼습니다. 직접 쓰시거나 제미나이 웹을 쓰세요.',
+        failed: '문구를 받지 못했습니다. 직접 쓰셔도 됩니다.',
+      }[r.reason] ?? '문구를 받지 못했습니다. 직접 쓰셔도 됩니다.';
+      res.json({ ok: false, reason: r.reason, message });
+    } catch (e) {
+      // 어떤 예외가 나도 화면에는 200 + ok:false 로만 보인다.
+      res.json({ ok: false, reason: 'failed', message: '문구를 받지 못했습니다. 직접 쓰셔도 됩니다.', detail: e.message });
+    }
   });
 
   app.get('/api/edit/list', (req, res) => {

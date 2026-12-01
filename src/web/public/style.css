@@ -285,7 +285,10 @@ details.advanced[open] { padding-bottom: 2px; }
 /* ── 9:16 화면이 주인공 ──────────────────────────────────────────────────────────────────────────
    The frame is built at the real 1080×1920 and scaled once, so every coordinate in a template is the
    same number here as in the FFmpeg filter. Nothing inside .frame1080 is sized in screen pixels. */
-.pickRow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pickRow { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+/* 폴더에 영상이 수백 개라 굴려서 찾을 수 없다 — 쳐서 좁히는 칸을 목록 바로 위, 한 줄 전체로 둔다. */
+.pickRow #fileSearch { flex: 1 0 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; }
+.pickRow select[size] { padding: 4px 0; }
 .pickRow select { flex: 1; min-width: 220px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; }
 .frameWrap { display: grid; justify-items: center; gap: 8px; }
 .frameOuter { position: relative; overflow: hidden; border-radius: 12px; background: #101014; box-shadow: 0 6px 24px rgba(0,0,0,.28); }
@@ -342,3 +345,17 @@ details.advanced[open] { padding-bottom: 2px; }
 .post .actions { display: flex; gap: 8px; align-items: center; margin: 6px 0 10px; }
 .post #capLen.over { color: #8f2016; font-weight: 700; }
 .badge.ok { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #d9f2ee; color: #0b6b5f; margin-left: auto; }
+
+/* 문구 받기 (제미나이) */
+.capAi { border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px; margin-bottom: 12px; background: var(--bg2, #fafafb); }
+.capAi h4 { margin: 0 0 8px; font-size: 13px; }
+.capAi input[type="text"], .capAi input[type="date"] { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; box-sizing: border-box; }
+.capAi .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.capRec { margin: 10px 0 6px; }
+.capCard { border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; margin-bottom: 8px; background: #fff; }
+.capCard p { margin: 0 0 3px; font-size: 13px; line-height: 1.45; }
+.capCard .l1 { font-weight: 700; }
+.capCard .l2 { color: var(--ink, #222); }
+.capCard .ko { color: var(--muted); }
+.capCard .tags { margin-top: 5px; color: #0b6b5f; font-size: 12px; word-break: break-all; }
+.capCard .actions { margin-top: 6px; }

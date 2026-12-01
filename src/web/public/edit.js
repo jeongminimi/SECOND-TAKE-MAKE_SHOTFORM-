@@ -17,6 +17,7 @@
 
 const E = {
   files: [], file: null,
+  fileQuery: '',       // 폴더 목록을 좁히는 말. render() 가 다시 그려도 남아 있어야 한다
   start: null, end: null,
   shape: 'edit-fill', zoom: 1, cropX: 0.5, cropY: 0.5,
   accent: null,        // 고른 색. null 이면 왼쪽 위 상자에 쓴 말이 정한다
@@ -32,6 +33,13 @@ const E = {
   caption: '',
   exported: null,     // 마지막으로 내보낸 폴더       // 빈 자리에 예시 글씨를 띄워 둔다 — 누를 곳이 있어야 하니까
   videoEl: null,
+  // ── 게시글 문구 받기 (제미나이) — 모두 그 자리에서만 쓰는 값. DB 에 저장하지 않는다 ──
+  captionAi: false,   // 키가 있어 버튼을 켜도 되는지 (서버가 알려 준다)
+  mood: '',           // 이 곡·무대의 느낌 (운영자가 한 줄로)
+  angle: '',          // 오늘 엮고 싶은 것 (선택)
+  countdownDate: '',  // 세는 날 YYYY-MM-DD (선택)
+  capOptions: [],     // 받은 네 안
+  capLoading: false,
 };
 
 const el = (id) => document.getElementById(id);
@@ -260,6 +268,7 @@ function panelHtml() {
 
   ${E.exported ? `<section class="card panel post">
     <h3>올릴 준비</h3>
+    ${captionAiHtml()}
     <label class="tfld">인스타에 올릴 글
       <textarea id="caption" rows="6" placeholder="여기에 올릴 글을 쓰세요">${esc(E.caption ?? '')}</textarea></label>
     <div class="actions"><button class="btn ghost tiny" id="fillCaption" type="button">블럭에서 불러오기</button>
@@ -303,16 +312,49 @@ function updateLines() {
   }
 }
 
+/** 쳐 둔 말이 전부(순서는 상관없이) 들어간 파일만. */
+function fileHits() {
+  const terms = String(E.fileQuery || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return E.files;
+  return E.files.filter((f) => terms.every((t) => f.name.toLowerCase().includes(t)));
+}
+
+/**
+ * 목록 안의 줄들. 187개를 굴려서 찾는 건 못 쓸 일이라 쳐서 좁힌다. 이미 고른 영상은 좁힌 결과에
+ * 안 걸리더라도 맨 위에 남긴다 — 안 그러면 뭔가를 치는 순간 고른 것이 눈앞에서 사라져, 선택이
+ * 풀린 것처럼 보인다.
+ */
+function fileOptionsHtml() {
+  const hits = fileHits();
+  const pinned = E.file && !hits.some((f) => f.file_ref === E.file.file_ref) ? E.file : null;
+  const opt = (f) => `<option value="${esc(f.file_ref)}"${f.file_ref === E.file?.file_ref ? ' selected' : ''}>${esc(f.name)} · ${size(f.bytes)}</option>`;
+  const q = String(E.fileQuery || '').trim();
+  const head = !q ? `영상을 고르세요… (${E.files.length}개)`
+    : hits.length ? `${hits.length}개 찾았습니다 — 고르세요…`
+    : `그 말이 들어간 영상이 없습니다 (전체 ${E.files.length}개)`;
+  return `<option value="">${esc(head)}</option>${pinned ? opt(pinned) : ''}${hits.map(opt).join('')}`;
+}
+
+/**
+ * 칠 때는 줄만 갈아 끼운다. picker 를 다시 그리면 글자를 치던 칸에서 커서가 튕겨 나간다.
+ * expand 는 목록을 펼친 채로 둘지다. 치는 동안에는 펼쳐서 걸린 것이 바로 보이게 한다 — 좁혀 놓고
+ * 목록을 또 눌러 여는 동작이 한 번 더 드는 것을 없애려는 것이다. 고르고 나면 다시 접는다.
+ */
+function renderFileOptions(expand = false) {
+  const sel = el('fileList');
+  if (!sel) return;
+  sel.innerHTML = fileOptionsHtml();
+  sel.size = expand ? Math.min(8, Math.max(2, sel.options.length)) : 1;
+}
+
 function pickerHtml() {
   if (!E.files.length) {
     return `<p class="warnbox">storage/video 폴더가 비어 있습니다. 영상을 넣고 「다시 읽기」를 누르거나 파일을 올리세요.
       <button class="btn ghost tiny" id="reload" type="button">다시 읽기</button>
       <button class="btn ghost tiny" id="uploadBtn" type="button">파일 올리기</button></p>`;
   }
-  return `<select id="fileList">
-      <option value="">영상을 고르세요… (${E.files.length}개)</option>
-      ${E.files.map((f) => `<option value="${esc(f.file_ref)}"${f.file_ref === E.file?.file_ref ? ' selected' : ''}>${esc(f.name)} · ${size(f.bytes)}</option>`).join('')}
-    </select>
+  return `<input type="search" id="fileSearch" placeholder="가수·곡 이름으로 좁히기 — 예: kelly christmas" value="${esc(E.fileQuery || '')}">
+    <select id="fileList" size="1">${fileOptionsHtml()}</select>
     <button class="btn ghost" id="uploadBtn" type="button">파일 올리기</button>
     <button class="btn ghost" id="reload" type="button">다시 읽기</button>
     <input type="file" id="file" accept="video/*" hidden>`;
@@ -445,6 +487,125 @@ async function exportOne() {
   }
 }
 
+// ── 게시글 문구 받기 (제미나이) ──────────────────────────────────────────────────────────────────
+
+/** 보낼 맥락이 있고(제목·공연자·느낌 중 하나), 키가 있고, 받는 중이 아니면 버튼을 켠다. */
+const canDraft = () => E.captionAi && !E.capLoading
+  && Boolean(String(E.text.title_text || E.text.performer_text || E.mood || '').trim());
+
+/** 「세는 날」이 오늘부터 며칠인지. 화면용 안내일 뿐 — 실제 D-day 는 서버가 서울 시각으로 다시 센다. */
+function cdDays() {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(E.countdownDate)) return null;
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const [y, m, d] = E.countdownDate.split('-').map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - today) / 86400000);
+}
+
+/** 사실/운영자 태그가 앞, AI 추천이 뒤, 중복 제거. 서버의 mergeHashtags 와 같은 규칙. */
+function mergeTags(existing, ai) {
+  const norm = (s) => String(s ?? '').trim().replace(/^#+/, '').replace(/[^\p{L}\p{N}_]+/gu, '').toLowerCase();
+  const out = [];
+  for (const s of [...(existing ?? []), ...(ai ?? [])]) { const t = norm(s); if (t && !out.includes(t)) out.push(t); }
+  return out;
+}
+
+function cdHintText() {
+  const d = cdDays();
+  return d == null ? '' : d < 0 ? '지난 날짜입니다 — 세지 않습니다.' : `오늘부터 D-${d}`;
+}
+
+function capOptionsHtml() {
+  if (!E.capOptions.length) return '';
+  return `<p class="small muted capRec">AI 추천입니다 — 인스타그램 검색창에서 게시물 수를 확인하세요.</p>
+    ${E.capOptions.map((o, i) => `<div class="capCard">
+      <p class="l1">${esc(o.title_en)}</p>
+      <p class="l2">${esc(o.line_en)}</p>
+      <p class="l1 ko">${esc(o.title_ko)}</p>
+      <p class="l2 ko">${esc(o.line_ko)}</p>
+      <p class="tags">${(o.hashtags ?? []).map((h) => `#${esc(h)}`).join(' ')}</p>
+      <div class="actions"><button class="btn ghost tiny" data-usecap="${i}" type="button">이걸로 넣기</button></div>
+    </div>`).join('')}`;
+}
+
+/** 캡션 칸 바로 위에 들어가는, 문구를 받는 칸들. 세 칸 모두 그 자리에서만 쓰는 값이라 저장하지 않는다. */
+function captionAiHtml() {
+  const reason = !E.captionAi
+    ? '제미나이 키가 없어 꺼져 있습니다. config/local.json 에 키를 넣으면 켜집니다.'
+    : !String(E.text.title_text || E.text.performer_text || E.mood || '').trim()
+      ? '큰 제목·공연자 줄·느낌 중 하나를 채우면 켜집니다 — 보낼 내용이 있어야 합니다.'
+      : '';
+  return `<div class="capAi">
+    <h4>문구 받기 <span class="opt">(제미나이)</span></h4>
+    <label class="tfld">이 곡·무대의 느낌
+      <input type="text" id="capMood" value="${esc(E.mood)}" placeholder="예: 눈 대신 목련과 재즈가 있는 남부의 크리스마스"></label>
+    <label class="tfld">오늘 엮고 싶은 것 <span class="opt">(비워도 됨)</span>
+      <input type="text" id="capAngle" value="${esc(E.angle)}" placeholder="예: 월요일인데 크리스마스가 25일 남았다는 것"></label>
+    <label class="tfld">세는 날 <span class="opt">(비우면 요일만 씁니다)</span>
+      <input type="date" id="capCountdown" value="${esc(E.countdownDate)}">
+      <span class="fhelp" id="cdHint">${cdHintText()}</span></label>
+    <div class="actions"><button class="btn" id="draftCaption" type="button"${canDraft() ? '' : ' disabled'}>${E.capLoading ? '받는 중…' : '문구 받기'}</button>
+      ${reason ? `<span class="small muted">${esc(reason)}</span>` : ''}</div>
+    <div id="capOptions">${capOptionsHtml()}</div>
+  </div>`;
+}
+
+/** 버튼만 다시 그릴 수 없으니, 글자를 치는 중에는 꺼짐/켜짐만 바꾼다(패널을 다시 그리면 커서가 튕긴다). */
+function refreshDraftBtn() {
+  const btn = el('draftCaption');
+  if (btn) btn.disabled = !canDraft();
+}
+
+async function requestCaptions() {
+  if (!canDraft()) return;
+  E.capLoading = true;
+  el('panel').innerHTML = panelHtml();
+  loadList();
+  const done = () => { E.capLoading = false; el('panel').innerHTML = panelHtml(); loadList(); };
+  try {
+    const r = await fetch('/api/caption/draft', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: E.text.title_text ?? '',
+        performer: E.text.performer_text ?? '',
+        why: E.text.why_text ?? '',
+        source: E.creditOn ? (E.text.credit_text ?? '') : (E.text.footer_text ?? ''),
+        segment_sec: dur(),
+        mood: E.mood, angle: E.angle, countdown_date: E.countdownDate,
+      }),
+    }).then((x) => x.json());
+    if (!r.ok) { E.capOptions = []; done(); notice(r.message ?? '문구를 받지 못했습니다.', true); return; }
+    E.capOptions = r.options ?? [];
+    done();
+    notice(E.capOptions.length
+      ? `${E.capOptions.length}개 안을 받았습니다. 마음에 드는 걸 「이걸로 넣기」 하세요.`
+      : '쓸 만한 안이 없었습니다. 다시 받아 보세요.');
+  } catch {
+    E.capOptions = []; done();
+    notice('문구를 받지 못했습니다. 직접 쓰셔도 됩니다.', true);
+  }
+}
+
+/**
+ * 고른 안을 캡션 칸에 넣는다 — title_en / line_en / title_ko / line_ko / 빈 줄 / 해시태그 순서.
+ * 해시태그는 이미 쳐 둔 것 뒤에 AI 것을 붙이고 중복을 없앤다. 이미 쓴 글이 있으면 먼저 물어본다.
+ */
+function useCaption(i) {
+  const o = E.capOptions[i];
+  if (!o) return;
+  const existing = String(E.hashtags ?? '').split(/[\s,]+/).filter(Boolean);
+  const merged = mergeTags(existing, o.hashtags);
+  const tagLine = merged.map((t) => `#${t}`).join(' ');
+  const text = [o.title_en, o.line_en, o.title_ko, o.line_ko, '', tagLine].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (String(E.caption ?? '').trim() && E.caption.trim() !== text
+    && !window.confirm('이미 쓴 글이 있습니다. 이 안으로 바꿀까요?')) return;
+  E.caption = text;
+  E.hashtags = tagLine;
+  el('panel').innerHTML = panelHtml();
+  loadList();
+  notice('골라 넣었습니다. 캡션 칸에서 더 고치셔도 됩니다.');
+}
+
 /**
  * A first draft of the caption, made only of what the operator already typed: the performer line, the
  * one-line note, then the hashtags. Nothing is written for them — the lines are put in an order.
@@ -528,6 +689,9 @@ document.addEventListener('click', async (e) => {
   if (t.closest('#realShot')) { realShot(); return; }
   if (t.closest('#make')) { make(); return; }
   if (t.closest('#export')) { exportOne(); return; }
+  if (t.closest('#draftCaption')) { requestCaptions(); return; }
+  const uc = t.closest('[data-usecap]');
+  if (uc) { useCaption(Number(uc.dataset.usecap)); return; }
   if (t.closest('#copyCaption')) { copyCaption(); return; }
   if (t.closest('#openFolder')) { openFolder(); return; }
   if (t.closest('#openInsta')) { window.open('https://www.instagram.com/', '_blank', 'noopener'); return; }
@@ -606,6 +770,8 @@ document.addEventListener('change', async (e) => {
 
 /** Panel inputs. Frame typing is handled above and never reaches here. */
 function onPanelInput(e) {
+  // 목록을 좁히는 건 릴스를 고치는 게 아니다. 줄만 바꾸고 다른 건 건드리지 않는다.
+  if (e.target.id === 'fileSearch') { E.fileQuery = e.target.value; renderFileOptions(true); return; }
   // A text block. The caret lives in the input, so the frame can be redrawn on every keystroke.
   if (e.target.dataset?.blockfor) {
     E.text[e.target.dataset.field] = e.target.value;
@@ -614,9 +780,19 @@ function onPanelInput(e) {
     // The word in the little box is what picks the colour while none is fixed, so the line that says
     // which colour that is has to follow along.
     if (e.target.dataset.field === 'tag_text' && el('accentHint')) el('accentHint').innerHTML = accentHintHtml();
+    // 제목·공연자를 치면 「문구 받기」가 켜질 수 있으니 버튼 상태만 따라 바꾼다.
+    if (e.target.dataset.field === 'title_text' || e.target.dataset.field === 'performer_text') refreshDraftBtn();
     return;
   }
   const id = e.target.id;
+  if (id === 'capMood') { E.mood = e.target.value; refreshDraftBtn(); return; }
+  if (id === 'capAngle') { E.angle = e.target.value; return; }
+  if (id === 'capCountdown') {
+    E.countdownDate = e.target.value;
+    const hint = el('cdHint');
+    if (hint) hint.textContent = cdHintText();
+    return;
+  }
   if (id === 'zoom' || id === 'cropX' || id === 'cropY') {
     const v = Number(e.target.value);
     if (id === 'zoom') { E.zoom = v; el('zoomOut').textContent = `${v.toFixed(2)}×`; }
@@ -680,6 +856,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const r = await api('/api/edit/shapes');
     E.shapes = r.shapes;
     E.brand = r.brand;
+    E.captionAi = Boolean(r.captionAi);
     E.accents = r.accents ?? [];
     E.palette = Object.fromEntries(E.accents.map((a) => [a.key, a.color]));
   } catch (e) { notice(`모양을 읽지 못했습니다: ${e.message}`, true); }
