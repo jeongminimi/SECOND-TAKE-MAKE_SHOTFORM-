@@ -114,10 +114,16 @@ const PLACEHOLDER = {
  * text goes or to click. The renderer draws none of those examples — 「실제 결과 확인」 and turning
  * 「예시 글씨 보기」 off both show the picture without them.
  */
-function composeHtml(tpl, data, { accent, ghosts = true }) {
+function composeHtml(tpl, data, { accent, ghosts = true, textOffsets = null }) {
   let cursor = 0;
   const out = [];
   const at = (x, y, extra = '') => `position:absolute;left:${x}px;top:${y}px;${extra}`;
+  const offsets = textOffsets && typeof textOffsets === 'object' ? textOffsets : {};
+  const offsetOf = (bind) => {
+    const o = bind ? offsets[bind] : null;
+    return { dx: Number.isFinite(Number(o?.dx)) ? Number(o.dx) : 0, dy: Number.isFinite(Number(o?.dy)) ? Number(o.dy) : 0 };
+  };
+  const bounded = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
   for (const el of tpl.elements) {
     const field = el.bind ? EDITABLE[el.bind] : null;
@@ -144,6 +150,7 @@ function composeHtml(tpl, data, { accent, ghosts = true }) {
     const col = colorOf(el.color ?? (el.type === 'pill' ? 'accent' : 'white'), accent);
     const right = el.x === 'right';
     const x = right ? MARGIN : (typeof el.x === 'number' ? el.x : MARGIN);
+    const offset = offsetOf(el.bind);
     const shadow = el.shadow ? 'text-shadow:3px 3px 0 rgba(0,0,0,.85);' : '';
     // Clicking a line sends the cursor to its block on the right; it is never edited in place.
     const edit = field ? ` data-field="${field}" data-bind="${el.bind}" title="오른쪽 칸에서 고칩니다"` : '';
@@ -153,21 +160,27 @@ function composeHtml(tpl, data, { accent, ghosts = true }) {
     if (el.type === 'text') {
       const lines = wrapText(`${el.prefix ?? ''}${value}`, el.wrap);
       h = lines.length * pitch;
-      const style = at(right ? 0 : x, cursor - Math.round((pitch - size) / 2),
-        `${right ? `width:${W - MARGIN}px;text-align:right;` : `max-width:${W - x - MARGIN}px;`}`
+      const oy = bounded(cursor + offset.dy, 0, Math.max(0, H - h));
+      const ox = right ? offset.dx : bounded(x + offset.dx, 0, W);
+      const style = at(ox, oy - Math.round((pitch - size) / 2),
+        `${right ? `width:${W - MARGIN}px;text-align:right;` : `max-width:${W - ox - MARGIN}px;`}`
         + `font-size:${size}px;line-height:${pitch}px;color:${col};${shadow}`);
       out.push(`<div class="${cls}" style="${style}"${edit}>${esc(lines.join('\n'))}</div>`);
     } else if (el.type === 'pill') {
       const pw = Math.min(Math.round(textWidth(value) * size * 0.62 + 64), 900);
       const ph = Math.round(size * 2);
       h = ph;
-      out.push(`<div class="cs-el" style="${at(x, cursor, `width:${pw}px;height:${ph}px;background:${col};`)}"></div>`);
-      out.push(`<div class="${cls}" style="${at(x + 32, cursor + Math.round((ph - size) / 2) - 2,
+      const px = bounded(x + offset.dx, 0, Math.max(0, W - pw));
+      const py = bounded(cursor + offset.dy, 0, Math.max(0, H - ph));
+      out.push(`<div class="cs-el" style="${at(px, py, `width:${pw}px;height:${ph}px;background:${col};`)}"></div>`);
+      out.push(`<div class="${cls}" style="${at(px + 32, py + Math.round((ph - size) / 2) - 2,
         `font-size:${size}px;line-height:${size}px;color:${colorOf(el.textColor ?? 'bg', accent)};`)}"${edit}>${esc(value)}</div>`);
     } else if (el.type === 'label') {
       h = Math.round(size * 1.35);
-      out.push(`<div class="cs-el" style="${at(x, cursor, `width:6px;height:${h}px;background:${accent};`)}"></div>`);
-      out.push(`<div class="${cls}" style="${at(x + 26, cursor + 4, `font-size:${size}px;line-height:${pitch}px;color:${col === '#FFFFFF' ? accent : col};${shadow}`)}"${edit}>${esc(value)}</div>`);
+      const lx = bounded(x + offset.dx, 0, W);
+      const ly = bounded(cursor + offset.dy, 0, Math.max(0, H - h));
+      out.push(`<div class="cs-el" style="${at(lx, ly, `width:6px;height:${h}px;background:${accent};`)}"></div>`);
+      out.push(`<div class="${cls}" style="${at(lx + 26, ly + 4, `font-size:${size}px;line-height:${pitch}px;color:${col === '#FFFFFF' ? accent : col};${shadow}`)}"${edit}>${esc(value)}</div>`);
     } else if (el.type === 'box') {
       h = el.h ?? 0;
       out.push(`<div class="cs-el" style="${at(x, cursor, `width:${el.w ?? W}px;height:${h}px;background:${col};`)}"></div>`);
@@ -216,10 +229,10 @@ function guidesHtml() {
   return band(Math.round(W * 5 / 4), '피드에서 보이는 범위 (4:5)', 'g45') + band(W, '격자 썸네일 (1:1)', 'g11');
 }
 
-function composeFrame(host, { tpl, data, framing, videoEl, natural, ghosts = true, guides = false, palette = null }) {
+function composeFrame(host, { tpl, data, framing, videoEl, natural, ghosts = true, guides = false, palette = null, textOffsets = null }) {
   const accent = accentFor(data.tag, data.accent, palette);
   const lay = videoLayout(tpl, framing, natural);
-  host.innerHTML = `<div class="cs-vbox" style="left:${lay.box.x}px;top:${lay.box.y}px;width:${lay.box.w}px;height:${lay.box.h}px"></div>${composeHtml(tpl, data, { accent, ghosts })}${guides ? guidesHtml() : ''}`;
+  host.innerHTML = `<div class="cs-vbox" style="left:${lay.box.x}px;top:${lay.box.y}px;width:${lay.box.w}px;height:${lay.box.h}px"></div>${composeHtml(tpl, data, { accent, ghosts, textOffsets })}${guides ? guidesHtml() : ''}`;
   const vbox = host.querySelector('.cs-vbox');
   vbox.appendChild(videoEl);
   Object.assign(videoEl.style, {

@@ -118,7 +118,7 @@ async function renderReel({ cfg, reel, copy, clipAsset, operatingDate, templateI
     args.push('-f', 'lavfi', '-i', `color=c=${BG}:s=${W}x${H}:r=${FPS}:d=${dur}`);
     args.push('-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo');
     args.push('-f', 'lavfi', '-i', `color=c=${accent}:s=${W}x10:r=${FPS}:d=${dur}`);
-    layout = drawTemplate(fb, tpl, g, { accent, duration: dur, noFade: preview });
+    layout = drawTemplate(fb, tpl, g, { accent, duration: dur, noFade: preview, textOffsets: reel.text_offsets });
     const bar = tpl.progressBar ? `[base][2:v]overlay=x='-W+W*t/${dur}':y=${H - 10}:shortest=1,` : '[base]';
     filter = `[0:v]${fb.chain()}[base];\n${bar}format=yuv420p[v]`;
     args.push(filterScriptFlag(cfg), 'filter.txt', '-map', '[v]');
@@ -147,7 +147,7 @@ async function renderReel({ cfg, reel, copy, clipAsset, operatingDate, templateI
       ? (g.sourceCredit ?? '')
       : `Clip used with permission · ${clipAsset.permissions.map((p) => p.rights_holder).filter(Boolean).join(' / ')}`;
     const data = { ...g, credit: credit.length > 90 ? credit.slice(0, 87) + '...' : credit, clipCues: clipCues(g.cues, clipAsset) };
-    layout = drawTemplate(fb, tpl, data, { accent, duration: dur, noFade: preview });
+    layout = drawTemplate(fb, tpl, data, { accent, duration: dur, noFade: preview, textOffsets: reel.text_offsets });
     filter = clipFilter(cfg, vid, fb.chain(), bg);
     args.push(filterScriptFlag(cfg), 'filter.txt', '-map', '[v]');
     if (!preview) args.push('-map', info.audio ? '0:a' : `${silent}:a`, '-t', String(dur));

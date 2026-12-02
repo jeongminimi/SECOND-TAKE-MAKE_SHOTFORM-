@@ -1,7 +1,7 @@
 :root {
-  --bg: #f4f3ef; --panel: #ffffff; --ink: #17171c; --muted: #6b6b76; --line: #e3e1da;
-  --accent: #ff5a3c; --ok: #1f9d6b; --warn: #c7811c; --bad: #d1443a; --info: #2f6fd6;
-  --dark: #101014;
+  --bg: #1b1a22; --panel: #25232d; --ink: #f3eef8; --muted: #aaa4b7; --line: #484354;
+  --accent: #c77df4; --ok: #75d6b1; --warn: #f0c77b; --bad: #f08e9e; --info: #bca7ff;
+  --dark: #15141b;
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 }
@@ -258,6 +258,12 @@ details.advanced[open] { padding-bottom: 2px; }
 .segLen.over { color: #8f2016; font-weight: 700; }
 
 .panel h3 { margin: 0 0 10px; font-size: 14px; }
+.editTabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; position: sticky; top: 0; z-index: 2; background: var(--bg); padding-bottom: 4px; }
+.editTab { border: 1px solid var(--line); border-radius: 7px; padding: 8px 4px; background: #fff; color: var(--muted); cursor: pointer; font: inherit; font-size: 12px; }
+.editTab.active { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 700; }
+.editTabPane { display: none; }
+.editTabPane.active { display: block; }
+.editTabPane > .card { margin-top: 10px; }
 .panel input[type=text] { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; box-sizing: border-box; }
 .shapes { display: grid; gap: 6px; margin-bottom: 12px; }
 .sl { display: grid; grid-template-columns: 52px 1fr; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
@@ -299,6 +305,8 @@ details.advanced[open] { padding-bottom: 2px; }
 .cs-el { position: absolute; font-family: "Malgun Gothic", "맑은 고딕", sans-serif; font-weight: 700; white-space: pre-wrap; word-break: keep-all; }
 /* A line in the picture is not edited here — clicking it jumps to its block on the right. */
 .cs-click { cursor: pointer; }
+.cs-click { touch-action: none; user-select: none; }
+.cs-dragging { outline: 3px solid #f4c542 !important; outline-offset: 6px; cursor: grabbing; z-index: 5; }
 .frame1080:hover .cs-click { outline: 2px dashed rgba(255,255,255,.22); outline-offset: 6px; }
 .cs-hi { outline: 3px solid #2EC4B6 !important; outline-offset: 6px; }
 /* 예시 글씨: 자리와 크기를 보여 줄 뿐, 영상에는 들어가지 않습니다. */
@@ -359,3 +367,49 @@ details.advanced[open] { padding-bottom: 2px; }
 .capCard .ko { color: var(--muted); }
 .capCard .tags { margin-top: 5px; color: #0b6b5f; font-size: 12px; word-break: break-all; }
 .capCard .actions { margin-top: 6px; }
+
+/* ── expressive dark editor theme ─────────────────────────────────────────────────────────────
+   Inspired by the supplied professional timeline / AI editor references: charcoal workspace,
+   violet surfaces, and pink-lilac only for the current action or selection. */
+body { background: radial-gradient(circle at 72% 8%, #30283e 0, var(--bg) 34rem); }
+.top { background: rgba(21,20,27,.96); border-bottom: 1px solid #393442; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.brand .mark { background: linear-gradient(135deg, #d98af5, #a96ce8); color: #21172b; }
+.brand .sub, .topNote, .run label { color: #bcb5c8; }
+.run input[type=date] { background: #292631; border-color: #514b5d; color: var(--ink); }
+.run button, .btn { background: linear-gradient(135deg, #c77df4, #a96ee6); border-color: #d7a6ff; color: #201626; box-shadow: 0 4px 12px rgba(181,112,239,.22); }
+.btn.ghost { background: #302d3a; border-color: #5a5368; color: var(--ink); box-shadow: none; }
+.btn:hover, .run button:hover { filter: brightness(1.08); }
+.btn.ghost:hover { background: #3c374a; border-color: #ad8bd0; }
+.notice { background: #30283b; border-color: #72528b; color: #f3eafa; }
+.notice.err { background: #3b2933; border-color: #9a5269; }
+.card, .transport, .sideBlock, .flow { background: rgba(37,35,45,.94); border-color: var(--line); box-shadow: 0 10px 25px rgba(0,0,0,.12); }
+.card h3, .panel h3 { color: #f5effa; }
+.badge { background: #3b3746; color: var(--ink); }
+.badge.ok { background: #284a43; color: #9be6c8; }
+.badge.warn { background: #51432c; color: #f5d28e; }
+.badge.bad { background: #512f39; color: #ffabb9; }
+.tabs button, .chip, .editTab { background: #302d3a; border-color: #514b5d; color: #c9c1d3; }
+.tabs button.on, .editTab.active { background: linear-gradient(135deg, #a96ee6, #cf83ee); border-color: #d6a1ff; color: #24172e; }
+input, select, textarea, .panel input[type=text], .blk input[type=text], .post textarea {
+  background: #1f1d26; border-color: #514b5d; color: var(--ink);
+}
+input::placeholder, textarea::placeholder { color: #81798e; }
+input:focus, select:focus, textarea:focus, .blk input[type=text]:focus { outline-color: #d29bff; border-color: #c993f1; }
+select option { background: #25232d; color: var(--ink); }
+.pickRow select[size], .pickRow select { background: #211f28; }
+.editTabs { background: var(--bg); }
+.editTab { box-shadow: 0 3px 10px rgba(0,0,0,.12); }
+.editTabPane > .card { background: #2a2733; }
+.panel .fhelp, .panel .small.muted, .frameHint { color: #aaa1b5; }
+.editMain::-webkit-scrollbar-thumb { background: #5b5369; }
+.frameOuter { box-shadow: 0 12px 35px rgba(0,0,0,.42); border: 1px solid #4d4659; }
+.transport { background: #292631; }
+.upstate { color: #bdb4c8; }
+.upstate.err { background: #3b2933; border-color: #9a5269; color: #ffb3c0; }
+.histList button { background: #302d3a; border-color: #514b5d; color: var(--ink); }
+.histList button:hover { border-color: #c993f1; background: #383245; }
+.sw { background: #302d3a; border-color: #5a5368; color: var(--ink); }
+.sw.on { border-color: #e0b0ff; background: #4a3658; }
+.cs-hi { outline-color: #d68dff !important; }
+.cs-dragging { outline-color: #f0a7e8 !important; }
+.shotBox img, #result video { box-shadow: 0 8px 20px rgba(0,0,0,.3); }

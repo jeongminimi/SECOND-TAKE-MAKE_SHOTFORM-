@@ -110,6 +110,9 @@ function shapeEdit(cfg, d = {}) {
   const accent = ACCENT_KEYS.includes(d.accent) ? d.accent : null;
   const creditOn = d.credit_on === undefined ? 1 : (d.credit_on ? 1 : 0);
   const creditText = String(d.credit_text ?? '').trim();
+  let textOffsets = {};
+  if (d.text_offsets && typeof d.text_offsets === 'object') textOffsets = d.text_offsets;
+  else if (d.text_offsets) { try { textOffsets = JSON.parse(d.text_offsets); } catch { textOffsets = {}; } }
   // The line is what the video itself says about where the performance came from. Turning it on with
   // nothing typed would burn an empty line into the picture, so that combination is refused here
   // rather than silently drawing nothing.
@@ -127,6 +130,7 @@ function shapeEdit(cfg, d = {}) {
     crop_y: clamp(num(d.crop_y), 0, 1),
     credit_on: creditOn,
     credit_text: creditText || null,
+    text_offsets: JSON.stringify(textOffsets),
     // Kept exactly as typed. Nothing here is generated, translated or filled in from anywhere —
     // an empty field simply means that line is not drawn.
     ...Object.fromEntries(TEXT_COLS.map((c) => [c, String(d[c] ?? '').trim() || null])),
@@ -143,7 +147,7 @@ function shapeEdit(cfg, d = {}) {
 
 const TEXT_COLS = ['tag_text', 'title_text', 'performer_text', 'ko_text', 'why_text', 'footer_text'];
 const COLS = ['file_ref', 'file_name', 'start_sec', 'end_sec', 'shape', 'accent', 'zoom', 'crop_x', 'crop_y',
-  'credit_on', 'credit_text', ...TEXT_COLS, 'hashtags', 'caption'];
+  'credit_on', 'credit_text', 'text_offsets', ...TEXT_COLS, 'hashtags', 'caption'];
 
 /** Saves the cut (new, or the same row again when an id is given) without rendering anything. */
 function saveEdit(db, cfg, d = {}) {
@@ -182,6 +186,7 @@ function renderInput(edit, brandName = '') {
       output_format: 'licensed_clip',
       template_id: edit.shape,
       crop_x: edit.crop_x, crop_y: edit.crop_y, zoom: edit.zoom,
+      text_offsets: (() => { try { return JSON.parse(edit.text_offsets || '{}'); } catch { return {}; } })(),
     },
     clipAsset: {
       file_ref: edit.file_ref,

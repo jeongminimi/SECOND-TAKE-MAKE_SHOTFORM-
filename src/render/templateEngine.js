@@ -161,9 +161,15 @@ function drawScrim(fb, el, accent, enable) {
  * Draws every template element. `data` holds the bindings (headline, why, cues, clipCues …).
  * Returns a layout report (which elements were drawn, final cursor) for tests and debugging.
  */
-function drawTemplate(fb, tpl, data, { accent, duration, margin = 90, noFade = false }) {
+function drawTemplate(fb, tpl, data, { accent, duration, margin = 90, noFade = false, textOffsets = null }) {
   let cursor = 0;
   const drawn = [];
+  const offsets = textOffsets && typeof textOffsets === 'object' ? textOffsets : {};
+  const bounded = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const offsetOf = (bind) => {
+    const o = bind ? offsets[bind] : null;
+    return { dx: Number.isFinite(Number(o?.dx)) ? Number(o.dx) : 0, dy: Number.isFinite(Number(o?.dy)) ? Number(o.dy) : 0 };
+  };
   for (const el of tpl.elements) {
     const value = el.bind ? data[el.bind] : el.value;
     if ((el.if && !data[el.if]) || (el.bind && (value == null || value === '' || (Array.isArray(value) && !value.length)))) continue;
@@ -177,6 +183,7 @@ function drawTemplate(fb, tpl, data, { accent, duration, margin = 90, noFade = f
     else if (typeof el.gap === 'number') cursor += el.gap;
     if (typeof el.minY === 'number') cursor = Math.max(cursor, el.minY);
     const x = el.x === 'right' ? `w-tw-${margin}` : (el.x ?? margin);
+    const offset = offsetOf(el.bind);
     const { enable, alpha } = timing(el, duration, noFade);
     const size = el.size ?? 40;
     const pitch = Math.round(size * (el.pitch ?? 1.2));
@@ -186,18 +193,25 @@ function drawTemplate(fb, tpl, data, { accent, duration, margin = 90, noFade = f
 
     if (el.type === 'text') {
       const lines = wrap(`${el.prefix ?? ''}${value}`, el.wrap);
-      lines.forEach((l, i) => fb.text(l, { size, color: col, x, y: cursor + i * pitch, alpha, enable, shadow,
+      const h0 = lines.length * pitch;
+      const ox = typeof x === 'number' ? bounded(x + offset.dx, 0, 1080) : (offset.dx ? `${x}+${offset.dx}` : x);
+      const oy = bounded(cursor + offset.dy, 0, Math.max(0, 1920 - h0));
+      lines.forEach((l, i) => fb.text(l, { size, color: col, x: ox, y: oy + i * pitch, alpha, enable, shadow,
         box: el.box ? { color: color(el.box.color, accent) + `@${el.box.opacity ?? 0.6}`, border: el.box.border } : null }));
       h = lines.length * pitch;
     } else if (el.type === 'pill') {
       const w = Math.min(Math.round(textWidth(value) * size * 0.62 + 64), 900);
       const ph = Math.round(size * 2);
-      fb.box(typeof x === 'number' ? x : margin, cursor, w, ph, col, enable);
-      fb.text(value, { size, color: color(el.textColor ?? 'bg', accent), x: (typeof x === 'number' ? x : margin) + 32, y: cursor + Math.round((ph - size) / 2) - 2, alpha, enable });
+      const px = bounded((typeof x === 'number' ? x : margin) + offset.dx, 0, Math.max(0, 1080 - w));
+      const py = bounded(cursor + offset.dy, 0, Math.max(0, 1920 - ph));
+      fb.box(px, py, w, ph, col, enable);
+      fb.text(value, { size, color: color(el.textColor ?? 'bg', accent), x: px + 32, y: py + Math.round((ph - size) / 2) - 2, alpha, enable });
       h = ph;
     } else if (el.type === 'label') {
-      fb.box(typeof x === 'number' ? x : margin, cursor, 6, Math.round(size * 1.35), color('accent', accent), enable);
-      fb.text(value, { size, color: col === 'white' ? accent : col, x: (typeof x === 'number' ? x : margin) + 26, y: cursor + 4, alpha, enable, shadow });
+      const lx = bounded((typeof x === 'number' ? x : margin) + offset.dx, 0, 1080);
+      const ly = bounded(cursor + offset.dy, 0, Math.max(0, 1920 - Math.round(size * 1.35)));
+      fb.box(lx, ly, 6, Math.round(size * 1.35), color('accent', accent), enable);
+      fb.text(value, { size, color: col === 'white' ? accent : col, x: lx + 26, y: ly + 4, alpha, enable, shadow });
       h = Math.round(size * 1.35);
     } else if (el.type === 'box') {
       fb.box(x, cursor, el.w, el.h, col, enable);

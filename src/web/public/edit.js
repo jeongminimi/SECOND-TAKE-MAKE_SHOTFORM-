@@ -20,6 +20,7 @@ const E = {
   fileQuery: '',       // 폴더 목록을 좁히는 말. render() 가 다시 그려도 남아 있어야 한다
   start: null, end: null,
   shape: 'edit-fill', zoom: 1, cropX: 0.5, cropY: 0.5,
+  textOffsets: {}, tab: 'text',
   accent: null,        // 고른 색. null 이면 왼쪽 위 상자에 쓴 말이 정한다
   accents: [],         // 고를 수 있는 색 (서버의 팔레트 그대로)
   palette: null,       // {열쇠: '#RRGGBB'} — 화면이 그리는 색이 파일에 들어가는 색과 같도록
@@ -108,6 +109,7 @@ function drawFrame() {
     ghosts: E.ghosts,
     guides: E.guides,
     palette: E.palette,
+    textOffsets: E.textOffsets,
   });
   fitFrame();
 }
@@ -128,12 +130,46 @@ document.addEventListener('focusin', (e) => {
 document.addEventListener('click', (e) => {
   const line = e.target.closest?.('#frame [data-field]');
   if (!line) return;
+  if (line.dataset.dragged === '1') { delete line.dataset.dragged; return; }
   const input = document.querySelector(`[data-blockfor="${line.dataset.bind}"]`);
   if (!input) return;
   input.focus();
   // An example is not text to replace — the cursor just lands in an empty box, ready to type.
   if (!line.classList.contains('cs-ghost')) input.select?.();
   input.scrollIntoView({ block: 'nearest' });
+});
+
+document.addEventListener('pointerdown', (e) => {
+  const line = e.target.closest?.('#frame [data-field]');
+  if (!line || e.button !== 0) return;
+  const outer = el('frameOuter');
+  const scale = outer ? outer.getBoundingClientRect().width / 1080 : 1;
+  const bind = line.dataset.bind;
+  const base = E.textOffsets[bind] ?? { dx: 0, dy: 0 };
+  const drag = { line, bind, x: e.clientX, y: e.clientY, scale, base, moved: false };
+  line.setPointerCapture?.(e.pointerId);
+  line.classList.add('cs-dragging');
+  const move = (ev) => {
+    const dx = ev.clientX - drag.x; const dy = ev.clientY - drag.y;
+    if (Math.hypot(dx, dy) < 3) return;
+    drag.moved = true;
+    line.style.transform = `translate(${dx}px,${dy}px)`;
+  };
+  const up = (ev) => {
+    line.removeEventListener('pointermove', move);
+    line.removeEventListener('pointerup', up);
+    line.classList.remove('cs-dragging');
+    line.style.transform = '';
+    if (!drag.moved) return;
+    const dx = Math.round(drag.base.dx + (ev.clientX - drag.x) / drag.scale);
+    const dy = Math.round(drag.base.dy + (ev.clientY - drag.y) / drag.scale);
+    E.textOffsets[bind] = { dx, dy };
+    line.dataset.dragged = '1';
+    drawFrame();
+    notice('글자 위치를 옮겼습니다. 영상 만들기에서 저장됩니다.');
+  };
+  line.addEventListener('pointermove', move);
+  line.addEventListener('pointerup', up);
 });
 
 // ── 오른쪽 조절판 ────────────────────────────────────────────────────────────────────────────────
@@ -227,71 +263,40 @@ function accentHintHtml() {
 }
 
 function panelHtml() {
-  return `
-  ${blocksHtml()}
-
-  <section class="card panel">
-    <h3>모양</h3>
-    <div class="shapes">
-      ${E.shapes.map((s) => `<label class="check"><input type="radio" name="shape" value="${esc(s.id)}"${E.shape === s.id ? ' checked' : ''}> ${esc(s.name)}</label>`).join('')}
-    </div>
+  const pane = (tab, title, body) => `<div class="editTabPane${E.tab === tab ? ' active' : ''}" data-paneltab="${tab}"><h3>${title}</h3>${body}</div>`;
+  const shapeBody = `<h3>모양</h3><div class="shapes">${E.shapes.map((s) => `<label class="check"><input type="radio" name="shape" value="${esc(s.id)}"${E.shape === s.id ? ' checked' : ''}> ${esc(s.name)}</label>`).join('')}</div>
     <p class="small muted" id="shapeNote">${esc(tplOf(E.shape)?.description ?? '')}</p>
-  </section>
-
-  ${accentHtml()}
-
-  <section class="card panel">
+    ${accentHtml()}
     <h3>영상 위치</h3>
-    <label class="sl">확대 <output id="zoomOut">${E.zoom.toFixed(2)}×</output>
-      <input type="range" id="zoom" min="1" max="2.5" step="0.05" value="${E.zoom}"></label>
-    <label class="sl">좌우 <output id="cropXOut">${Math.round(E.cropX * 100)}%</output>
-      <input type="range" id="cropX" min="0" max="1" step="0.01" value="${E.cropX}"></label>
-    <label class="sl">위아래 <output id="cropYOut">${Math.round(E.cropY * 100)}%</output>
-      <input type="range" id="cropY" min="0" max="1" step="0.01" value="${E.cropY}"></label>
-  </section>
-
-  <section class="card panel">
-    <h3>해시태그 <span class="opt">(선택)</span></h3>
-    <input type="text" id="hashtags" value="${esc(E.hashtags ?? '')}" placeholder="#kpop #seventeen">
-    <span class="fhelp">내보낸 폴더의 해시태그.txt 에 그대로 담깁니다.</span>
-  </section>
-
-  <section class="card panel">
-    <label class="check"><input type="checkbox" id="ghosts"${E.ghosts ? ' checked' : ''}> 빈 자리에 예시 글씨 보기</label>
+    <label class="sl">확대 <output id="zoomOut">${E.zoom.toFixed(2)}×</output><input type="range" id="zoom" min="1" max="2.5" step="0.05" value="${E.zoom}"></label>
+    <label class="sl">좌우 <output id="cropXOut">${Math.round(E.cropX * 100)}%</output><input type="range" id="cropX" min="0" max="1" step="0.01" value="${E.cropX}"></label>
+    <label class="sl">위아래 <output id="cropYOut">${Math.round(E.cropY * 100)}%</output><input type="range" id="cropY" min="0" max="1" step="0.01" value="${E.cropY}"></label>`;
+  const viewBody = `<label class="check"><input type="checkbox" id="ghosts"${E.ghosts ? ' checked' : ''}> 빈 자리에 예시 글씨 보기</label>
     <label class="check"><input type="checkbox" id="guides"${E.guides ? ' checked' : ''}> 피드에서 잘리는 범위 보기</label>
-    <span class="fhelp">릴스로 재생하면 다 보이지만, <b>피드에서는 가운데 4:5</b>, <b>프로필 격자에서는 가운데 1:1</b>만 보입니다. 그 밖에 둔 글씨는 거기서 안 보입니다.</span>
-    <span class="fhelp">회색 기울임 글씨는 <b>실제 영상에 나오지 않습니다</b>. 어디에 무엇이 들어가는지 보여 주고, 누르면 그 칸으로 갑니다.</span>
+    <span class="fhelp">릴스로 재생하면 다 보이지만, 피드에서는 가운데 4:5, 프로필 격자에서는 가운데 1:1만 보입니다.</span>
     <div class="actions"><button class="btn ghost" id="realShot" type="button">실제 결과 확인</button></div>
-    <span class="fhelp">화면은 결과와 거의 같지만, 긴 글의 줄바꿈 위치는 다를 수 있습니다. 만들기 전에 한 번 눌러 확인하세요.</span>
-    <div id="shotBox" hidden><img id="shotImg" alt="실제 렌더 결과"><p class="small muted" id="shotNote"></p></div>
-  </section>
-
-  ${E.exported ? `<section class="card panel post">
-    <h3>올릴 준비</h3>
-    ${captionAiHtml()}
-    <label class="tfld">인스타에 올릴 글
-      <textarea id="caption" rows="6" placeholder="여기에 올릴 글을 쓰세요">${esc(E.caption ?? '')}</textarea></label>
-    <div class="actions"><button class="btn ghost tiny" id="fillCaption" type="button">블럭에서 불러오기</button>
-      <span class="small muted" id="capLen">${[...(E.caption ?? '')].length}자 / 2200</span></div>
-    <div class="actions big">
-      <button class="btn" id="copyCaption" type="button">① 글 복사</button>
-      <button class="btn ghost" id="openFolder" type="button">② 폴더 열기</button>
-      <button class="btn ghost" id="openInsta" type="button">③ 인스타 열기</button>
-    </div>
+    <div id="shotBox" hidden><img id="shotImg" alt="실제 렌더 결과"><p class="small muted" id="shotNote"></p></div>`;
+  const postBody = `<section class="card panel"><h3>해시태그 <span class="opt">(선택)</span></h3><input type="text" id="hashtags" value="${esc(E.hashtags ?? '')}" placeholder="#kpop #seventeen"><span class="fhelp">내보낸 폴더의 해시태그.txt 에 그대로 담깁니다.</span></section>${E.exported ? `<section class="card panel post">
+    <h3>올릴 준비</h3>${captionAiHtml()}
+    <label class="tfld">인스타에 올릴 글<textarea id="caption" rows="6" placeholder="여기에 올릴 글을 쓰세요">${esc(E.caption ?? '')}</textarea></label>
+    <div class="actions"><button class="btn ghost tiny" id="fillCaption" type="button">블럭에서 불러오기</button><span class="small muted" id="capLen">${[...(E.caption ?? '')].length}자 / 2200</span></div>
+    <div class="actions big"><button class="btn" id="copyCaption" type="button">① 글 복사</button><button class="btn ghost" id="openFolder" type="button">② 폴더 열기</button><button class="btn ghost" id="openInsta" type="button">③ 인스타 열기</button></div>
     <p class="small muted">폴더에서 영상을 끌어다 놓고, 글은 붙여넣기(Ctrl+V) 하세요. <b>올리기는 직접 누르셔야 합니다.</b></p>
     <label class="check"><input type="checkbox" id="posted"${E.edit?.posted_at ? ' checked' : ''}> 올렸습니다</label>
-  </section>` : ''}
-
+  </section>` : '<p class="small muted">내보낸 뒤 올릴 글을 작성할 수 있습니다.</p>'}`;
+  return `<nav class="editTabs" aria-label="편집 설정">${[['text','글자'],['shape','모양·위치'],['post','올릴 글'],['view','보기'],['history','지난 작업']].map(([id, label]) => `<button type="button" class="editTab${E.tab === id ? ' active' : ''}" data-tab="${id}">${label}</button>`).join('')}</nav>
+  ${pane('text', '글자', `${blocksHtml()}<button class="btn ghost tiny" id="resetTextOffsets" type="button">글자 위치 처음으로</button>`)}
+  ${pane('shape', '모양·위치', shapeBody)}
+  ${pane('post', '올릴 글', postBody)}
+  ${pane('view', '보기', viewBody)}
+  ${pane('history', '지난 작업', '<h3>지난 작업</h3><ol class="histList" id="history"></ol>')}
   <div class="actions big">
     <button class="btn" id="make" type="button">영상 만들기</button>
     <button class="btn ghost" id="export" type="button"${E.edit?.render_status === 'done' ? '' : ' disabled'}>내보내기</button>
   </div>
   <div class="upstate" id="state"></div>
 
-  <section class="card panel">
-    <h3>지난 작업</h3>
-    <ol class="histList" id="history"></ol>
-  </section>`;
+  `;
 }
 
 /** Only the line counts change while typing; redrawing the panel would throw the caret away. */
@@ -419,6 +424,7 @@ const body = () => ({
   credit_on: E.creditOn ? 1 : 0,
   ...E.text,
   hashtags: E.hashtags ?? '',
+  text_offsets: E.textOffsets,
   caption: E.caption ?? '',
 });
 
@@ -656,6 +662,7 @@ function openEdit(row) {
   E.start = row.start_sec; E.end = row.end_sec;
   E.shape = row.shape; E.zoom = row.zoom ?? 1; E.cropX = row.crop_x ?? 0.5; E.cropY = row.crop_y ?? 0.5;
   E.accent = row.accent ?? null;
+  try { E.textOffsets = JSON.parse(row.text_offsets || '{}') || {}; } catch { E.textOffsets = {}; }
   E.creditOn = Boolean(row.credit_on);
   E.text = Object.fromEntries(Object.values(BINDS).map((k) => [k, row[k] ?? '']));
   E.hashtags = row.hashtags ?? '';
@@ -670,6 +677,19 @@ function openEdit(row) {
 
 document.addEventListener('click', async (e) => {
   const t = e.target;
+  const tab = t.closest('[data-tab]');
+  if (tab) {
+    E.tab = tab.dataset.tab;
+    for (const n of document.querySelectorAll('[data-tab]')) n.classList.toggle('active', n.dataset.tab === E.tab);
+    for (const n of document.querySelectorAll('[data-paneltab]')) n.classList.toggle('active', n.dataset.paneltab === E.tab);
+    return;
+  }
+  if (t.closest('#resetTextOffsets')) {
+    E.textOffsets = {};
+    drawFrame();
+    notice('글자 위치를 처음으로 되돌렸습니다.');
+    return;
+  }
   const sw = t.closest('[data-accent]');
   if (sw) {
     // The same colour again means "go back to following the word in the box".
@@ -725,7 +745,12 @@ document.addEventListener('change', async (e) => {
     return;
   }
   if (e.target.name === 'shape') {
+    const before = E.shape;
     E.shape = e.target.value;
+    if (before !== E.shape) {
+      E.textOffsets = {};
+      notice('모양을 바꿔서 글자 위치가 처음으로 돌아갔습니다.');
+    }
     // Each shape has its own set of text slots, so the blocks have to be built again — redrawing
     // only the picture left the blocks showing the slots of the shape chosen before.
     el('panel').innerHTML = panelHtml();

@@ -34,6 +34,8 @@ const COLUMN_MIGRATIONS = [
   ['reels', 'crop_x', 'REAL'],
   ['reels', 'crop_y', 'REAL'],
   ['reels', 'zoom', 'REAL'],
+  ['reels', 'text_offsets', 'TEXT'],
+  ['edits', 'text_offsets', 'TEXT'],
   // The generated hashtags describe the performance; a scene tag (#kpop) is the operator's to type.
   ['performance_candidates', 'extra_hashtags', 'TEXT'],
   // The editor's text shapes. Added after the editor shipped with the wordless shapes only.
